@@ -116,10 +116,34 @@ exports.deleteClientrate = async (req, res) => {
   }
 };
 
+// ---- DOWNLOAD TEMPLATE -----
+exports.downloadClientRatesTemplate = async (req, res) => {
+  try {
+    const headers = [
+      'lookup','client_id','client_name','site','region','pay_cycle','sector',
+      'contact_person','contact_details','sales_rep','transaction_code','occupation',
+      'nt_hourly_rate','ot_1_5_rate','ot_2_0_rate','annual_leave','sick_leave',
+      'family_resp_leave','paid_public_holidays','severance_provision','annual_bonus',
+      'provident_fund','wellness_fund','industry_reg_levy','sub_total_a','uif','sdl',
+      'coida','sub_total_b','medicals','criminal_checks','ppe','preservation_fund',
+      'service_fee','admin_costs','payroll_financing_fee','supervision_fee',
+      'nt_invoice_rate','ot_1_5_invoice_rate','ot_2_0_invoice_rate',
+      'night_shift_allowance','substance_allowance','hazardous_allowance',
+      'nt_per_day','deduct_lunch_hour','hrs_pd'
+    ];
+    const csv = headers.join(',') + '\n';
+    res.setHeader('Content-Disposition', 'attachment; filename="client_rates_template.csv"');
+    res.setHeader('Content-Type', 'text/csv');
+    res.status(200).send(csv);
+  } catch (error) {
+    console.error('Error generating client rates template:', error);
+    res.status(500).json({ message: 'Server error generating template' });
+  }
+};
+
 
 //import client rates
-exports.importClientRatesCSV = async (req, res) => {
-  try {
+exports.importClientRatesCSV = async (req, res) => {  try {
     if (!req.file) {
       return res.status(400).json({ message: 'No Rates uploaded' });
     }
@@ -146,6 +170,11 @@ exports.importClientRatesCSV = async (req, res) => {
       if (values.length < 40) {
         console.log(`[Client Rate Import] Row ${i + 1}: Not enough columns - expected at least 40, got ${values.length}`);
         errors.push(`Row ${i + 1}: Not enough columns (expected at least 40, got ${values.length})`);
+        continue;
+      }
+
+      // Skip header row if present
+      if (values[0] && values[0].toLowerCase() === 'lookup') {
         continue;
       }
       
@@ -201,12 +230,12 @@ exports.importClientRatesCSV = async (req, res) => {
       };
       
       // Skip empty rows
-      if (!row.timesheet_number && !row.timesheet_date && !row.client_id) {
+      if (!row.client_id && !row.client_name) {
         continue;
       }
       
       // Insert into database with user_id
-      const query = `INSERT INTO timesheets (lookup, client_id, client_name, site, region, pay_cycle, sector, contact_person, contact_details, sales_rep, transaction_code, occupation, nt_hourly_rate, ot_1_5_rate, ot_2_0_rate, annual_leave, sick_leave, family_resp_leave, paid_public_holidays, severance_provision, annual_bonus, provident_fund, wellness_fund, industry_reg_levy, sub_total_a, uif, sdl, coida, sub_total_b, medicals, criminal_checks, ppe, preservation_fund, service_fee, admin_costs, payroll_financing_fee, supervision_fee, nt_invoice_rate, ot_1_5_invoice_rate, ot_2_0_invoice_rate, night_shift_allowance, substance_allowance, hazardous_allowance, nt_per_day, deduct_lunch_hour, hrs_pd, user_id) VALUES (?, ?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?)`;
+      const query = `INSERT INTO client_rates (lookup, client_id, client_name, site, region, pay_cycle, sector, contact_person, contact_details, sales_rep, transaction_code, occupation, nt_hourly_rate, ot_1_5_rate, ot_2_0_rate, annual_leave, sick_leave, family_resp_leave, paid_public_holidays, severance_provision, annual_bonus, provident_fund, wellness_fund, industry_reg_levy, sub_total_a, uif, sdl, coida, sub_total_b, medicals, criminal_checks, ppe, preservation_fund, service_fee, admin_costs, payroll_financing_fee, supervision_fee, nt_invoice_rate, ot_1_5_invoice_rate, ot_2_0_invoice_rate, night_shift_allowance, substance_allowance, hazardous_allowance, nt_per_day, deduct_lunch_hour, hrs_pd, user_id) VALUES (?, ?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?, ?, ?, ?, ?,?)`;
       
         try {
           const [result] = await pool.query(query, [
